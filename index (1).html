@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Двери: калькулятор и корзина</title>
+<style>
+/* ====== Темы (CSS-переменные) ====== */
+:root {
+  --bg: #f4f6fb; --card: #ffffff; --text: #1c2333; --muted: #6b7690;
+  --line: #e3e7f0; --accent: #3b82f6; --accent-2: #2563eb; --accent-text: #fff;
+  --ok: #16a34a; --danger: #dc2626; --chip: #eef2ff; --shadow: 0 6px 24px rgba(30,45,90,.08);
+  --radius: 16px;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1420; --card: #181f30; --text: #e8ecf6; --muted: #93a0bd;
+  --line: #2a3350; --accent: #5b9bff; --accent-2: #3b82f6; --accent-text: #0b1020;
+  --ok: #34d399; --danger: #f87171; --chip: #202a47; --shadow: 0 6px 24px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  transition: background .25s, color .25s;
+}
+button, input, select { font: inherit; color: inherit; }
+
+/* ====== Шапка ====== */
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 16px clamp(14px, 3vw, 32px); max-width: 1200px; margin: 0 auto;
+}
+.top h1 { font-size: clamp(1.2rem, 2.6vw, 1.7rem); margin: 0; letter-spacing: -.02em; }
+.top h1 span { color: var(--accent); }
+.top .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ====== Раскладка: 2 колонки на ПК, 1 на телефоне ====== */
+.grid {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px;
+  max-width: 1200px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 32px) 40px; align-items: start;
+}
+.col { display: grid; gap: 20px; }
+.cart-col { position: sticky; top: 16px; }
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr; }
+  .cart-col { position: static; }
+}
+
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow);
+}
+.card h2 { margin: 0 0 14px; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+
+/* ====== Кнопки ====== */
+.btn {
+  border: 1px solid var(--line); background: var(--card); border-radius: 12px;
+  padding: 11px 16px; min-height: 44px; cursor: pointer; font-weight: 600;
+  transition: transform .12s, background .2s, border-color .2s, box-shadow .2s;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:active { transform: scale(.96); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn.primary:hover { background: var(--accent-2); }
+.btn.danger { color: var(--danger); }
+.btn.danger:hover { border-color: var(--danger); }
+.btn.small { min-height: 38px; padding: 7px 12px; font-size: .92rem; }
+.btn.icon { padding: 0; width: 44px; justify-content: center; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+
+/* ====== Формы ====== */
+.form-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.form-grid .f-name { grid-column: span 6; }
+.form-grid .f-price { grid-column: span 2; }
+.form-grid .f-unit { grid-column: span 2; }
+.form-grid .f-qty { grid-column: span 2; }
+.form-grid .f-cat { grid-column: span 6; }
+@media (max-width: 520px) { .form-grid .f-price, .form-grid .f-unit, .form-grid .f-qty { grid-column: span 3; } .form-grid .f-qty { grid-column: span 6; } }
+label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+input, select {
+  width: 100%; min-height: 44px; padding: 9px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--bg);
+}
+.form-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.error { color: var(--danger); font-size: .9rem; min-height: 1.2em; margin-top: 8px; }
+
+/* ====== Списки ====== */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar input { flex: 1 1 180px; }
+.list { display: grid; gap: 10px; }
+.item {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap;
+  padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg);
+}
+.item .info { min-width: 0; flex: 1 1 160px; }
+.item .name { font-weight: 700; overflow-wrap: anywhere; }
+.item .meta { color: var(--muted); font-size: .9rem; }
+.chip { display: inline-block; background: var(--chip); color: var(--accent); border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 700; margin-left: 6px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.empty { text-align: center; color: var(--muted); padding: 22px 8px; }
+
+/* ====== Корзина ====== */
+.badge {
+  background: var(--accent); color: var(--accent-text); border-radius: 999px;
+  min-width: 28px; height: 28px; padding: 0 9px; display: inline-grid; place-items: center; font-size: .9rem;
+}
+.badge.bump { animation: bump .35s ease; }
+.cart-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg);
+}
+.cart-row.pop { animation: pop .45s ease; }
+.cart-row .sum { font-weight: 800; text-align: right; white-space: nowrap; }
+.qty { display: flex; align-items: center; gap: 6px; }
+.qty input { width: 78px; text-align: center; padding: 6px; }
+.qty .btn { width: 44px; padding: 0; font-size: 1.2rem; }
+.row-end { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.totals { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 6px; }
+.totals .line { display: flex; justify-content: space-between; color: var(--muted); }
+.totals .grand { color: var(--text); font-size: 1.35rem; font-weight: 800; }
+.discount { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.cart-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.cart-actions .btn { flex: 1 1 140px; }
+
+/* ====== Фото ====== */
+.thumb { width: 64px; height: 84px; border-radius: 10px; object-fit: cover; background: var(--chip); border: 1px solid var(--line); flex: none; cursor: zoom-in; }
+.photo-field { grid-column: span 6; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.photo-field > div { display: grid; gap: 6px; justify-items: start; }
+.photo-field .thumb { width: 72px; height: 96px; cursor: default; }
+.cart-row .head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.zoom-img { width: 100%; max-height: 72vh; object-fit: contain; border-radius: 12px; background: var(--bg); }
+
+/* ====== Уведомления ====== */
+#toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; max-width: calc(100vw - 32px); }
+.toast {
+  background: var(--text); color: var(--bg); padding: 12px 16px; border-radius: 12px;
+  box-shadow: var(--shadow); font-weight: 600; animation: slideIn .3s ease;
+}
+.toast.err { background: var(--danger); color: #fff; }
+.toast.out { opacity: 0; transform: translateY(8px); transition: .3s; }
+
+/* ====== Диалоги ====== */
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); padding: 20px; width: min(520px, calc(100vw - 28px)); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(10, 15, 30, .55); }
+dialog h3 { margin: 0 0 12px; }
+.pick { display: grid; gap: 8px; max-height: 40vh; overflow: auto; margin: 12px 0; }
+.pick-row { display: grid; grid-template-columns: auto 1fr 90px; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.pick-row input[type=checkbox] { width: 22px; min-height: 22px; }
+.pick-row input[type=number] { min-height: 38px; padding: 4px 8px; }
+.dialog-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: .85rem; }
+
+@keyframes pop { 0% { transform: scale(.94); background: color-mix(in srgb, var(--accent) 25%, var(--bg)); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+@keyframes bump { 50% { transform: scale(1.35); } }
+@keyframes slideIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>🚪 Калькулятор <span>дверей</span></h1>
+  <div class="tools">
+    <button class="btn small" id="btnExport" type="button">⬇ Экспорт</button>
+    <button class="btn small" id="btnImport" type="button">⬆ Импорт</button>
+    <button class="btn small" id="btnSettings" type="button">⚙ Настройки</button>
+    <button class="btn small icon" id="btnTheme" type="button" title="Сменить тему" aria-label="Сменить тему">🌓</button>
+    <input type="file" id="fileImport" accept="application/json,.json" hidden>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- ЛЕВАЯ КОЛОНКА: товары и наборы -->
+  <div class="col">
+    <section class="card">
+      <h2 id="formTitle">Добавить товар</h2>
+      <form id="productForm" novalidate autocomplete="off">
+        <div class="form-grid">
+          <label class="f-name">Название
+            <input id="fName" maxlength="90" placeholder="Например, Дверь «Классик» 800×2000, белая">
+          </label>
+          <label class="f-price">Цена
+            <input id="fPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+          </label>
+          <label class="f-unit">Единица
+            <select id="fUnit">
+              <option value="шт">шт</option><option value="компл">компл</option>
+              <option value="пог. м">пог. м</option><option value="м²">м²</option>
+            </select>
+          </label>
+          <label class="f-qty">Количество по умолчанию
+            <input id="fQty" type="number" inputmode="decimal" min="0" step="any" value="1">
+          </label>
+          <label class="f-cat">Категория (необязательно)
+            <input id="fCat" list="catList" maxlength="30" placeholder="Например, Межкомнатные">
+            <datalist id="catList"></datalist>
+          </label>
+          <div class="photo-field">
+            <img class="thumb" id="fPhotoPreview" alt="Фото" hidden>
+            <div>
+              <button class="btn small" id="btnPhoto" type="button">📷 Добавить фото</button>
+              <button class="btn small danger" id="btnPhotoRemove" type="button" hidden>Убрать фото</button>
+              <input type="file" id="fPhoto" accept="image/*" hidden>
+              <div class="hint">Фото сжимается и хранится в браузере</div>
+            </div>
+          </div>
+        </div>
+        <div class="error" id="formError" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn primary" id="btnSave" type="submit">Добавить товар</button>
+          <button class="btn" id="btnCancel" type="button" hidden>Отмена</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Каталог <span class="hint" id="productCount"></span></h2>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Поиск по названию…" aria-label="Поиск по названию">
+        <button class="btn primary" id="btnAddAll" type="button">Добавить все в корзину</button>
+      </div>
+      <div class="list" id="productList"></div>
+    </section>
+
+    <section class="card">
+      <h2>Комплекты <button class="btn small" id="btnNewSet" type="button">＋ Создать набор</button></h2>
+      <div class="list" id="setList"></div>
+    </section>
+  </div>
+
+  <!-- ПРАВАЯ КОЛОНКА: корзина -->
+  <aside class="col cart-col">
+    <section class="card" aria-live="polite">
+      <h2>Корзина <span class="badge" id="cartBadge">0</span></h2>
+      <div class="list" id="cartList"></div>
+
+      <div class="discount">
+        <label>Скидка, %
+          <input id="discount" type="number" inputmode="decimal" min="0" max="100" step="any" value="0">
+        </label>
+        <label>Промокод
+          <input id="promo" placeholder="SALE10" maxlength="20">
+        </label>
+      </div>
+      <div class="hint" id="promoHint"></div>
+
+      <div class="totals">
+        <div class="line"><span>Позиций</span><b id="tCount">0</b></div>
+        <div class="line"><span>Сумма</span><b id="tSub">0</b></div>
+        <div class="line" id="tDiscRow"><span>Скидка</span><b id="tDisc">0</b></div>
+        <div class="line grand"><span>Итого</span><span id="tTotal">0</span></div>
+      </div>
+
+      <div class="cart-actions">
+        <button class="btn primary" id="btnCopy" type="button">Копировать список</button>
+        <button class="btn danger" id="btnClear" type="button">Очистить корзину</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div id="toasts" role="status"></div>
+
+<!-- Диалог создания набора -->
+<dialog id="setDialog">
+  <h3>Новый набор</h3>
+  <label>Название набора
+    <input id="setName" maxlength="40" placeholder="Например, Завтрак">
+  </label>
+  <div class="hint" style="margin-top:10px">Отметьте товары и укажите количество:</div>
+  <div class="pick" id="setPick"></div>
+  <div class="error" id="setError" role="alert"></div>
+  <div class="dialog-actions">
+    <button class="btn" id="setCancel" type="button">Отмена</button>
+    <button class="btn primary" id="setSave" type="button">Сохранить набор</button>
+  </div>
+</dialog>
+
+<!-- Просмотр фото -->
+<dialog id="photoDialog">
+  <h3 id="zoomTitle"></h3>
+  <img id="zoomImg" class="zoom-img" alt="">
+  <div class="dialog-actions" style="margin-top:12px"><button class="btn" id="zoomClose" type="button">Закрыть</button></div>
+</dialog>
+
+<!-- Диалог настроек -->
+<dialog id="settingsDialog">
+  <h3>Настройки</h3>
+  <div class="form-grid">
+    <label style="grid-column: span 3">Валюта
+      <input id="sCurrency" maxlength="5" placeholder="₽">
+    </label>
+    <label style="grid-column: span 3">Тема
+      <select id="sTheme">
+        <option value="auto">Как в системе</option>
+        <option value="light">Светлая</option>
+        <option value="dark">Тёмная</option>
+      </select>
+    </label>
+  </div>
+  <div class="dialog-actions" style="margin-top:16px">
+    <button class="btn" id="sCancel" type="button">Отмена</button>
+    <button class="btn primary" id="sSave" type="button">Сохранить</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Константы ================= */
+  var KEY = 'doorCalc.v1';                       // ключ в localStorage
+  var UNITS = ['шт', 'компл', 'пог. м', 'м²'];
+  var PROMOS = { SALE10: 10, WELCOME5: 5, ЗИМА15: 15 }; // промокоды -> процент скидки
+
+  /* ================= Вспомогательные функции ================= */
+  function $(id) { return document.getElementById(id); }
+  function uid() { return 'x' + Math.random().toString(36).slice(2, 10); }
+  function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }  // деньги: 2 знака
+  function round3(n) { return Math.round((Number(n) + Number.EPSILON) * 1000) / 1000; } // количество: 3 знака
+  function parseNum(v) { return parseFloat(String(v).replace(',', '.').trim()); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // шаг кнопок +/- зависит от единицы измерения
+  function stepFor(unit) { return (unit === 'шт' || unit === 'компл') ? 1 : 0.5; }
+  function fmtQty(n) { return String(round3(n)).replace('.', ','); }
+  // допускаем только сжатые картинки в виде data-URL (защита от мусора при импорте)
+  function okPhoto(v) {
+    return (typeof v === 'string' && v.length <= 700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)) ? v : '';
+  }
+  // картинка-заглушка (рисуется кодом), если фото не загружено
+  function placeholder(name, category) {
+    var h = 0, i; name = String(name || '');
+    for (i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    var c1 = 'hsl(' + h + ',32%,52%)', c2 = 'hsl(' + h + ',32%,66%)', c3 = 'hsl(' + h + ',32%,32%)';
+    var body = /двер|купе/i.test(name)
+      ? '<rect x="14" y="8" width="52" height="96" rx="3" fill="' + c1 + '" stroke="' + c3 + '" stroke-width="3"/>' +
+        '<rect x="22" y="16" width="36" height="34" rx="2" fill="' + c2 + '"/><rect x="22" y="58" width="36" height="38" rx="2" fill="' + c2 + '"/>' +
+        '<circle cx="58" cy="62" r="3.5" fill="#f1c40f"/>'
+      : '<rect x="12" y="50" width="56" height="12" rx="6" fill="' + c1 + '" stroke="' + c3 + '" stroke-width="3"/>' +
+        '<circle cx="62" cy="56" r="10" fill="#f1c40f" stroke="' + c3 + '" stroke-width="3"/>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 112">' + body + '</svg>');
+  }
+  function imgFor(p) { return okPhoto(p.photo) || placeholder(p.name, p.category); }
+  function zoomPhoto(id) {
+    var p = state.products.find(function (x) { return x.id === id; });
+    if (!p) return;
+    $('zoomTitle').textContent = p.name;
+    $('zoomImg').src = imgFor(p);
+    $('photoDialog').showModal();
+  }
+
+  /* ================= Состояние ================= */
+  function defaultState() {
+    return {
+      products: [
+        { id: 'p1', name: 'Дверь межкомнатная «Классик» 800×2000, белая', price: 8900, unit: 'шт', qty: 1, category: 'Межкомнатные', photo: '' },
+        { id: 'p2', name: 'Дверь межкомнатная со стеклом «Лофт» 800×2000, дуб', price: 11500, unit: 'шт', qty: 1, category: 'Межкомнатные', photo: '' },
+        { id: 'p3', name: 'Дверь-купе раздвижная, комплект', price: 17800, unit: 'компл', qty: 1, category: 'Межкомнатные', photo: '' },
+        { id: 'p4', name: 'Дверь входная металлическая «Стандарт» 860×2050', price: 24900, unit: 'шт', qty: 1, category: 'Входные', photo: '' },
+        { id: 'p5', name: 'Дверь входная утеплённая с терморазрывом', price: 39900, unit: 'шт', qty: 1, category: 'Входные', photo: '' },
+        { id: 'p6', name: 'Коробка дверная, комплект', price: 2400, unit: 'компл', qty: 1, category: 'Комплектующие', photo: '' },
+        { id: 'p7', name: 'Наличник', price: 180, unit: 'пог. м', qty: 5, category: 'Комплектующие', photo: '' },
+        { id: 'p8', name: 'Добор 100 мм', price: 260, unit: 'пог. м', qty: 2.5, category: 'Комплектующие', photo: '' },
+        { id: 'p9', name: 'Ручка дверная', price: 1200, unit: 'шт', qty: 1, category: 'Фурнитура', photo: '' },
+        { id: 'p10', name: 'Петли, комплект 3 шт', price: 650, unit: 'компл', qty: 1, category: 'Фурнитура', photo: '' }
+      ],
+      sets: [
+        { id: 's1', name: 'Комната под ключ', items: [
+          { productId: 'p1', qty: 1 }, { productId: 'p6', qty: 1 }, { productId: 'p7', qty: 5 },
+          { productId: 'p9', qty: 1 }, { productId: 'p10', qty: 1 }
+        ] },
+        { id: 's2', name: 'Входная группа', items: [
+          { productId: 'p5', qty: 1 }, { productId: 'p7', qty: 5 }, { productId: 'p8', qty: 2.5 }
+        ] }
+      ],
+      cart: [],               // { id (=id товара), name, price, unit, qty }
+      settings: { currency: '₽', theme: 'auto', discount: 0, promo: '' }
+    };
+  }
+
+  var state = load();
+  var editingId = null;      // id редактируемого товара
+  var lastAddedId = null;    // для анимации строки корзины
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var s = JSON.parse(raw), d = defaultState();
+        return {
+          products: Array.isArray(s.products) ? s.products : d.products,
+          sets: Array.isArray(s.sets) ? s.sets : d.sets,
+          cart: Array.isArray(s.cart) ? s.cart : [],
+          settings: Object.assign({}, d.settings, s.settings || {})
+        };
+      }
+    } catch (e) { /* повреждённые данные — начинаем с примеров */ }
+    return defaultState();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { toast('Не удалось сохранить (память браузера переполнена? уберите часть фото)', true); }
+  }
+
+  /* ================= Форматирование ================= */
+  function money(n) {
+    var s = round2(n).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return s + '\u00A0' + state.settings.currency;
+  }
+
+  /* ================= Расчёты (чистая логика) ================= */
+  function currentDiscount() {
+    var manual = Math.min(100, Math.max(0, parseNum(state.settings.discount) || 0));
+    var code = String(state.settings.promo || '').trim().toUpperCase();
+    var promo = PROMOS[code] || 0;
+    return { manual: manual, promo: promo, code: code, percent: Math.min(100, manual + promo) };
+  }
+  function calc() {
+    var subtotal = 0;
+    state.cart.forEach(function (it) { subtotal += round2(it.price * it.qty); });
+    subtotal = round2(subtotal);
+    var d = currentDiscount();
+    var discount = round2(subtotal * d.percent / 100);
+    return { count: state.cart.length, subtotal: subtotal, discount: discount, total: round2(subtotal - discount), percent: d.percent };
+  }
+
+  /* ================= Операции с корзиной ================= */
+  // Добавить товар: повторное добавление увеличивает количество (без дубликатов)
+  function addToCart(productId, qty, silent) {
+    var p = state.products.find(function (x) { return x.id === productId; });
+    if (!p) return false;
+    var add = qty > 0 ? qty : p.qty;
+    var item = state.cart.find(function (c) { return c.id === productId; });
+    if (item) {
+      item.qty = round3(item.qty + add);
+      item.name = p.name; item.price = p.price; item.unit = p.unit;
+    } else {
+      state.cart.push({ id: p.id, name: p.name, price: p.price, unit: p.unit, qty: round3(add) });
+    }
+    lastAddedId = productId;
+    save(); renderCart(); bumpBadge();
+    if (!silent) toast('Добавлено в корзину: ' + p.name);
+    return true;
+  }
+  function setQty(id, value) {
+    var item = state.cart.find(function (c) { return c.id === id; });
+    var q = parseNum(value);
+    if (!item) return;
+    if (q > 0) item.qty = round3(q);   // некорректный ввод игнорируется
+    save(); renderCart();
+  }
+  function changeQty(id, dir) {
+    var item = state.cart.find(function (c) { return c.id === id; });
+    if (!item) return;
+    var st = stepFor(item.unit);
+    var q = round3(item.qty + dir * st);
+    item.qty = q > 0 ? q : st;         // не опускаемся ниже одного шага
+    save(); renderCart();
+  }
+  function removeFromCart(id) {
+    state.cart = state.cart.filter(function (c) { return c.id !== id; });
+    save(); renderCart();
+  }
+  function clearCart() { state.cart = []; save(); renderCart(); }
+
+  function cartText() {
+    var t = calc(), lines = state.cart.map(function (it, i) {
+      return (i + 1) + '. ' + it.name + ' — ' + fmtQty(it.qty) + ' ' + it.unit + ' × ' + money(it.price) + ' = ' + money(it.price * it.qty);
+    });
+    lines.push('');
+    lines.push('Позиций: ' + t.count);
+    if (t.percent > 0) { lines.push('Сумма: ' + money(t.subtotal)); lines.push('Скидка ' + t.percent + '%: −' + money(t.discount)); }
+    lines.push('Итого: ' + money(t.total));
+    return lines.join('\n');
+  }
+
+  /* ================= Операции с товарами ================= */
+  function validateProduct(name, price, qty) {
+    if (!name.trim()) return 'Введите название товара';
+    if (!(price > 0)) return 'Цена должна быть больше 0';
+    if (!(qty > 0)) return 'Количество должно быть больше 0';
+    return '';
+  }
+  // создать или обновить товар; возвращает текст ошибки либо ''
+  function upsertProduct(data, id) {
+    var err = validateProduct(data.name, data.price, data.qty);
+    if (err) return err;
+    var clean = {
+      name: data.name.trim(), price: round2(data.price),
+      unit: UNITS.indexOf(data.unit) >= 0 ? data.unit : 'шт',
+      qty: round3(data.qty), category: (data.category || '').trim()
+    };
+    // фото меняем только если оно передано (иначе у редактируемого товара остаётся прежнее)
+    if (data.photo !== undefined) clean.photo = okPhoto(data.photo);
+    if (id) {
+      var p = state.products.find(function (x) { return x.id === id; });
+      if (!p) return 'Товар не найден';
+      Object.assign(p, clean);
+      // синхронизируем снимок в корзине
+      state.cart.forEach(function (c) { if (c.id === id) { c.name = p.name; c.price = p.price; c.unit = p.unit; } });
+    } else {
+      state.products.push(Object.assign({ id: uid(), photo: '' }, clean));
+    }
+    save();
+    return '';
+  }
+  function deleteProduct(id) {
+    state.products = state.products.filter(function (p) { return p.id !== id; });
+    state.sets.forEach(function (s) { s.items = s.items.filter(function (i) { return i.productId !== id; }); });
+    save();
+  }
+
+  /* ================= Наборы ================= */
+  function addSetToCart(setId) {
+    var s = state.sets.find(function (x) { return x.id === setId; });
+    if (!s) return;
+    var n = 0;
+    s.items.forEach(function (i) { if (addToCart(i.productId, i.qty, true)) n++; });
+    toast(n ? 'Набор «' + s.name + '» добавлен в корзину' : 'В наборе нет доступных товаров', !n);
+  }
+
+  /* ================= Отрисовка ================= */
+  function renderProducts() {
+    var q = $('search').value.trim().toLowerCase();
+    var list = state.products.filter(function (p) {
+      return !q || p.name.toLowerCase().indexOf(q) >= 0 || (p.category || '').toLowerCase().indexOf(q) >= 0;
+    });
+    $('productCount').textContent = state.products.length ? '(' + state.products.length + ')' : '';
+    $('productList').innerHTML = list.length ? list.map(function (p) {
+      return '<div class="item"><img class="thumb" data-action="zoom" data-id="' + p.id + '" src="' + imgFor(p) + '" alt="' + esc(p.name) + '" loading="lazy">' +
+        '<div class="info"><div class="name">' + esc(p.name) +
+        (p.category ? '<span class="chip">' + esc(p.category) + '</span>' : '') + '</div>' +
+        '<div class="meta">' + money(p.price) + ' / ' + esc(p.unit) + ' · по умолчанию: ' + fmtQty(p.qty) + ' ' + esc(p.unit) + '</div></div>' +
+        '<div class="actions">' +
+        '<button class="btn primary small" data-action="toCart" data-id="' + p.id + '">В корзину</button>' +
+        '<button class="btn small" data-action="edit" data-id="' + p.id + '">Редактировать</button>' +
+        '<button class="btn small danger" data-action="del" data-id="' + p.id + '">Удалить</button>' +
+        '</div></div>';
+    }).join('') : '<div class="empty">' + (state.products.length ? 'Ничего не найдено' : 'Каталог пуст — добавьте первый товар') + '</div>';
+
+    // подсказки категорий
+    var cats = {};
+    state.products.forEach(function (p) { if (p.category) cats[p.category] = 1; });
+    $('catList').innerHTML = Object.keys(cats).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  }
+
+  function renderSets() {
+    $('setList').innerHTML = state.sets.length ? state.sets.map(function (s) {
+      var names = s.items.map(function (i) {
+        var p = state.products.find(function (x) { return x.id === i.productId; });
+        return p ? p.name + ' (' + fmtQty(i.qty) + ' ' + p.unit + ')' : null;
+      }).filter(Boolean);
+      return '<div class="item"><div class="info"><div class="name">' + esc(s.name) + '</div>' +
+        '<div class="meta">' + (names.length ? esc(names.join(', ')) : 'Пусто') + '</div></div>' +
+        '<div class="actions">' +
+        '<button class="btn primary small" data-action="setToCart" data-id="' + s.id + '">В корзину</button>' +
+        '<button class="btn small danger" data-action="setDel" data-id="' + s.id + '">Удалить</button>' +
+        '</div></div>';
+    }).join('') : '<div class="empty">Комплектов пока нет — создайте, например, «Комната под ключ»</div>';
+  }
+
+  function renderCart() {
+    $('cartList').innerHTML = state.cart.length ? state.cart.map(function (it) {
+      var cls = 'cart-row' + (it.id === lastAddedId ? ' pop' : '');
+      var pr = state.products.find(function (x) { return x.id === it.id; }) || { name: it.name, category: '' };
+      return '<div class="' + cls + '" data-id="' + it.id + '">' +
+        '<div class="head"><img class="thumb" data-action="zoom" data-id="' + it.id + '" src="' + imgFor(pr) + '" alt="">' +
+        '<div><div class="name"><b>' + esc(it.name) + '</b></div>' +
+        '<div class="meta hint">' + money(it.price) + ' / ' + esc(it.unit) + '</div></div></div>' +
+        '<div class="sum">' + money(it.price * it.qty) + '</div>' +
+        '<div class="qty">' +
+        '<button class="btn" data-action="dec" data-id="' + it.id + '" aria-label="Меньше">−</button>' +
+        '<input class="qty-input" data-id="' + it.id + '" type="number" inputmode="decimal" step="any" min="0" value="' + round3(it.qty) + '" aria-label="Количество">' +
+        '<button class="btn" data-action="inc" data-id="' + it.id + '" aria-label="Больше">+</button>' +
+        '<span class="hint">' + esc(it.unit) + '</span></div>' +
+        '<div class="row-end"><button class="btn small danger" data-action="rm" data-id="' + it.id + '">Удалить</button></div>' +
+        '</div>';
+    }).join('') : '<div class="empty">Корзина пуста. Нажмите «В корзину» у товара.</div>';
+    lastAddedId = null;
+
+    var t = calc();
+    $('cartBadge').textContent = t.count;
+    $('tCount').textContent = t.count;
+    $('tSub').textContent = money(t.subtotal);
+    $('tDisc').textContent = '−' + money(t.discount);
+    $('tDiscRow').style.display = t.percent > 0 ? '' : 'none';
+    $('tTotal').textContent = money(t.total);
+
+    var d = currentDiscount();
+    $('promoHint').textContent = d.code
+      ? (d.promo ? 'Промокод применён: −' + d.promo + '%' : 'Промокод не найден')
+      : 'Доступные промокоды: SALE10, WELCOME5, ЗИМА15';
+  }
+
+  function bumpBadge() {
+    var b = $('cartBadge');
+    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+  }
+  function renderAll() { renderProducts(); renderSets(); renderCart(); }
+
+  /* ================= Уведомления ================= */
+  function toast(msg, isErr) {
+    var el = document.createElement('div');
+    el.className = 'toast' + (isErr ? ' err' : '');
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 2000);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2400);
+  }
+
+  /* ================= Тема ================= */
+  function applyTheme() {
+    var t = state.settings.theme, dark = t === 'dark' ||
+      (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  }
+
+  /* ================= Фото в форме ================= */
+  var formPhoto = '';
+  function setFormPhoto(src) {
+    formPhoto = src || '';
+    var img = $('fPhotoPreview');
+    img.src = formPhoto; img.hidden = !formPhoto;
+    $('btnPhotoRemove').hidden = !formPhoto;
+    $('btnPhoto').textContent = formPhoto ? '📷 Заменить фото' : '📷 Добавить фото';
+  }
+  // уменьшаем фото (до maxSide px по длинной стороне) и сжимаем в JPEG, чтобы влезло в localStorage
+  function resizeImage(file, maxSide, quality, done, fail) {
+    var reader = new FileReader();
+    reader.onerror = fail;
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = fail;
+      img.onload = function () {
+        var k = Math.min(1, maxSide / Math.max(img.width, img.height));
+        var w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+        var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+        done(cv.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* ================= Форма товара ================= */
+  function resetForm() {
+    editingId = null;
+    $('productForm').reset();
+    $('fQty').value = 1;
+    $('formTitle').textContent = 'Добавить товар';
+    $('btnSave').textContent = 'Добавить товар';
+    $('btnCancel').hidden = true;
+    $('formError').textContent = '';
+    setFormPhoto('');
+  }
+  function startEdit(id) {
+    var p = state.products.find(function (x) { return x.id === id; });
+    if (!p) return;
+    editingId = id;
+    $('fName').value = p.name; $('fPrice').value = p.price; $('fUnit').value = p.unit;
+    $('fQty').value = p.qty; $('fCat').value = p.category || '';
+    $('formTitle').textContent = 'Редактировать товар';
+    $('btnSave').textContent = 'Сохранить изменения';
+    $('btnCancel').hidden = false;
+    setFormPhoto(p.photo || '');
+    $('formError').textContent = '';
+    $('productForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('fName').focus();
+  }
+
+  /* ================= Экспорт / импорт ================= */
+  function exportJSON() {
+    var data = JSON.stringify({ version: 1, products: state.products, sets: state.sets }, null, 2);
+    var url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = 'katalog-dverey.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+    toast('Список экспортирован');
+  }
+  // разбор и проверка импортируемых данных; бросает Error при неверном формате
+  function parseImport(text) {
+    var data = JSON.parse(text);
+    var prods = Array.isArray(data) ? data : data.products;
+    if (!Array.isArray(prods)) throw new Error('format');
+    var clean = prods.map(function (p) {
+      var price = parseNum(p.price), qty = parseNum(p.qty);
+      if (!p || typeof p.name !== 'string' || validateProduct(p.name, price, qty)) return null;
+      return { id: String(p.id || uid()), name: p.name.trim(), price: round2(price),
+        unit: UNITS.indexOf(p.unit) >= 0 ? p.unit : 'шт', qty: round3(qty), category: String(p.category || '').trim(), photo: okPhoto(p.photo) };
+    }).filter(Boolean);
+    if (!clean.length) throw new Error('empty');
+    var ids = {}; clean.forEach(function (p) { ids[p.id] = 1; });
+    var sets = (Array.isArray(data.sets) ? data.sets : []).map(function (s) {
+      if (!s || typeof s.name !== 'string' || !Array.isArray(s.items)) return null;
+      return { id: String(s.id || uid()), name: s.name.trim(), items: s.items.filter(function (i) {
+        return i && ids[i.productId] && parseNum(i.qty) > 0;
+      }).map(function (i) { return { productId: i.productId, qty: round3(parseNum(i.qty)) }; }) };
+    }).filter(Boolean);
+    return { products: clean, sets: sets };
+  }
+
+  /* ================= Набор: диалог ================= */
+  function openSetDialog() {
+    if (!state.products.length) { toast('Сначала добавьте товары', true); return; }
+    $('setName').value = ''; $('setError').textContent = '';
+    $('setPick').innerHTML = state.products.map(function (p) {
+      return '<label class="pick-row"><input type="checkbox" data-pid="' + p.id + '"><span>' + esc(p.name) +
+        ' <span class="hint">(' + esc(p.unit) + ')</span></span>' +
+        '<input type="number" step="any" min="0" value="' + p.qty + '" data-qid="' + p.id + '"></label>';
+    }).join('');
+    $('setDialog').showModal();
+  }
+  function saveSetFromDialog() {
+    var name = $('setName').value.trim(), items = [];
+    if (!name) { $('setError').textContent = 'Введите название набора'; return; }
+    var boxes = document.querySelectorAll('#setPick input[type=checkbox]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked) {
+        var pid = boxes[i].getAttribute('data-pid');
+        var q = parseNum(document.querySelector('#setPick input[data-qid="' + pid + '"]').value);
+        if (!(q > 0)) { $('setError').textContent = 'Количество должно быть больше 0'; return; }
+        items.push({ productId: pid, qty: round3(q) });
+      }
+    }
+    if (!items.length) { $('setError').textContent = 'Выберите хотя бы один товар'; return; }
+    state.sets.push({ id: uid(), name: name, items: items });
+    save(); renderSets(); $('setDialog').close(); toast('Набор создан');
+  }
+
+  /* ================= Обработчики событий ================= */
+  // клики по кнопкам внутри списков (делегирование)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-action]');
+    if (!b) return;
+    var id = b.getAttribute('data-id'), a = b.getAttribute('data-action');
+    if (a === 'toCart') addToCart(id);
+    else if (a === 'edit') startEdit(id);
+    else if (a === 'del') {
+      var p = state.products.find(function (x) { return x.id === id; });
+      if (p && confirm('Удалить товар «' + p.name + '»?')) { deleteProduct(id); if (editingId === id) resetForm(); renderAll(); toast('Товар удалён'); }
+    }
+    else if (a === 'zoom') zoomPhoto(id);
+    else if (a === 'inc') changeQty(id, 1);
+    else if (a === 'dec') changeQty(id, -1);
+    else if (a === 'rm') removeFromCart(id);
+    else if (a === 'setToCart') addSetToCart(id);
+    else if (a === 'setDel') {
+      if (confirm('Удалить набор?')) { state.sets = state.sets.filter(function (s) { return s.id !== id; }); save(); renderSets(); }
+    }
+  });
+  // ручной ввод количества в корзине
+  document.addEventListener('change', function (e) {
+    if (e.target.classList && e.target.classList.contains('qty-input')) setQty(e.target.getAttribute('data-id'), e.target.value);
+  });
+
+  $('productForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = upsertProduct({
+      name: $('fName').value, price: parseNum($('fPrice').value), unit: $('fUnit').value,
+      qty: parseNum($('fQty').value), category: $('fCat').value, photo: formPhoto
+    }, editingId);
+    $('formError').textContent = err;
+    if (err) return;
+    var wasEdit = !!editingId;
+    resetForm(); renderAll();
+    toast(wasEdit ? 'Изменения сохранены' : 'Товар добавлен');
+  });
+  $('btnCancel').addEventListener('click', resetForm);
+  $('btnPhoto').addEventListener('click', function () { $('fPhoto').click(); });
+  $('btnPhotoRemove').addEventListener('click', function () { setFormPhoto(''); });
+  $('fPhoto').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Выберите файл-картинку', true); return; }
+    resizeImage(f, 720, 0.82, function (data) { setFormPhoto(data); }, function () { toast('Не удалось прочитать фото', true); });
+    $('fPhoto').value = '';
+  });
+  $('zoomClose').addEventListener('click', function () { $('photoDialog').close(); });
+  $('photoDialog').addEventListener('click', function (e) { if (e.target === $('photoDialog')) $('photoDialog').close(); });
+  $('search').addEventListener('input', renderProducts);
+
+  $('btnAddAll').addEventListener('click', function () {
+    if (!state.products.length) { toast('Список товаров пуст', true); return; }
+    state.products.forEach(function (p) { addToCart(p.id, 0, true); });
+    toast('Все товары добавлены в корзину');
+  });
+
+  $('btnNewSet').addEventListener('click', openSetDialog);
+  $('setCancel').addEventListener('click', function () { $('setDialog').close(); });
+  $('setSave').addEventListener('click', saveSetFromDialog);
+
+  // скидка и промокод
+  $('discount').addEventListener('input', function () { state.settings.discount = $('discount').value; save(); renderCart(); });
+  $('promo').addEventListener('input', function () { state.settings.promo = $('promo').value; save(); renderCart(); });
+
+  $('btnClear').addEventListener('click', function () {
+    if (!state.cart.length) { toast('Корзина уже пуста', true); return; }
+    if (confirm('Очистить корзину?')) { clearCart(); toast('Корзина очищена'); }
+  });
+  $('btnCopy').addEventListener('click', function () {
+    if (!state.cart.length) { toast('Корзина пуста', true); return; }
+    var text = cartText();
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); toast(ok ? 'Список скопирован' : 'Не удалось скопировать', !ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Список скопирован'); }, fallback);
+    } else fallback();
+  });
+
+  // экспорт / импорт
+  $('btnExport').addEventListener('click', exportJSON);
+  $('btnImport').addEventListener('click', function () { $('fileImport').click(); });
+  $('fileImport').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var res = parseImport(String(r.result));
+        if (confirm('Заменить текущие товары и наборы импортированными (' + res.products.length + ' шт.)?')) {
+          state.products = res.products; state.sets = res.sets;
+          // убираем из корзины позиции, которых нет в новом списке
+          var ids = {}; res.products.forEach(function (p) { ids[p.id] = 1; });
+          state.cart = state.cart.filter(function (c) { return ids[c.id]; });
+          save(); renderAll(); toast('Импорт выполнен');
+        }
+      } catch (err) { toast('Неверный файл: ожидается JSON со списком товаров', true); }
+      $('fileImport').value = '';
+    };
+    r.readAsText(f);
+  });
+
+  // настройки и тема
+  $('btnSettings').addEventListener('click', function () {
+    $('sCurrency').value = state.settings.currency; $('sTheme').value = state.settings.theme;
+    $('settingsDialog').showModal();
+  });
+  $('sCancel').addEventListener('click', function () { $('settingsDialog').close(); });
+  $('sSave').addEventListener('click', function () {
+    state.settings.currency = $('sCurrency').value.trim() || '₽';
+    state.settings.theme = $('sTheme').value;
+    save(); applyTheme(); renderAll(); $('settingsDialog').close(); toast('Настройки сохранены');
+  });
+  $('btnTheme').addEventListener('click', function () {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    state.settings.theme = dark ? 'light' : 'dark';
+    save(); applyTheme();
+  });
+
+  /* ================= Старт ================= */
+  $('discount').value = state.settings.discount || 0;
+  $('promo').value = state.settings.promo || '';
+  applyTheme();
+  renderAll();
+
+  // для автотестов и отладки из консоли
+  window.__app = {
+    state: function () { return state; }, load: load, save: save, calc: calc, cartText: cartText,
+    addToCart: addToCart, setQty: setQty, changeQty: changeQty, removeFromCart: removeFromCart, clearCart: clearCart,
+    upsertProduct: upsertProduct, deleteProduct: deleteProduct, addSetToCart: addSetToCart, parseImport: parseImport,
+    reload: function () { state = load(); renderAll(); return state; }
+  };
+})();
+</script>
+</body>
+</html>
